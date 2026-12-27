@@ -1,0 +1,122 @@
+name: Publish pypi
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact unpublished version to retry (leave blank for a dry run)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'futuremail-dev/futuremail-python' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check version and publication status
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          RETRY: ${{ inputs.version }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re, subprocess, tomllib, urllib.request
+          from pathlib import Path
+
+          def manifest(data):
+              return tomllib.loads(data.decode())["project"]
+
+          def stable(value):
+              if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}", value):
+                  raise SystemExit(f"Expected a stable x.y.z version, got {value!r}")
+              return tuple(map(int, value.split(".")))
+
+          package = manifest(Path("pyproject.toml").read_bytes())
+          if package["name"] != "futuremail-sdk":
+              raise SystemExit("Unexpected package name")
+          version = package["version"]
+          current = stable(version)
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              before = os.environ["BEFORE"]
+              if not re.fullmatch("[0-9a-f]{40}", before) or before == "0" * 40:
+                  raise SystemExit("Missing previous revision. Check the release and retry manually.")
+              old = manifest(subprocess.check_output(["git", "show", before + ":pyproject.toml"]))["version"]
+              if version == old:
+                  print("Version unchanged. Testing only.")
+                  raise SystemExit(0)
+              if current <= stable(old):
+                  raise SystemExit("Version must increase")
+          elif not os.environ["RETRY"]:
+              print("Dry run. Testing only.")
+              raise SystemExit(0)
+          elif os.environ["RETRY"] != version:
+              raise SystemExit("Requested version does not match pyproject.toml")
+
+          with urllib.request.urlopen("https://pypi.org/pypi/futuremail-sdk/json", timeout=30) as response:
+              metadata = json.load(response)
+          latest = metadata["info"]["version"]
+          if version in metadata["releases"]:
+              print(f"{version} already exists. Skipping upload.")
+              raise SystemExit(0)
+          if current <= stable(latest):
+              raise SystemExit(f"Version must be newer than {latest}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"release={version}", file=output)
+          print(f"Releasing futuremail-sdk {version}")
+          PYTHON
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.15"
+          enable-cache: false
+      - name: Build and test the installed wheel
+        run: |
+          uv build --out-dir release
+          uv venv --python 3.12 .venv
+          uv pip install --no-deps release/*.whl
+          python="$PWD/.venv/bin/python"
+          tests=$(mktemp -d)
+          cp test_client.py "$tests/"
+          cd "$tests"
+          "$python" -m unittest -v
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: needs.build.outputs.release != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/futuremail-sdk/
+    concurrency:
+      group: publish-pypi
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distribution
+          path: release
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: release/
+          attestations: true

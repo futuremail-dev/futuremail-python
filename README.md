@@ -4,7 +4,15 @@ A synchronous Python 3.10+ client for the [FutureMail API](https://futuremail.de
 Send, list, retrieve and reply to messages, wait for incoming mail, and create agents.
 The client uses the Python standard library.
 
-## Install from source
+## Install from [PyPI](https://pypi.org/project/futuremail-sdk/)
+
+```sh
+pip install futuremail-sdk
+```
+
+With uv, run `uv add futuremail-sdk`. Import the client from `futuremail`.
+
+## Build from source
 
 Clone this repository and run the following commands from its root.
 
