@@ -1,6 +1,24 @@
 # FutureMail for Python
 
-Install the release with `uv add futuremail-sdk`. Set FUTUREMAIL_API_KEY on your server.
+A synchronous Python 3.10+ client for the [FutureMail API](https://futuremail.dev/developers).
+Send, list, retrieve and reply to messages, wait for incoming mail, and create agents.
+The client uses the Python standard library.
+
+## Install from source
+
+Clone this repository and run the following commands from its root.
+
+```sh
+python3 -m unittest
+uv build
+```
+
+In your application, run `uv add /path/to/futuremail-python` with the path to this checkout.
+
+## Send a test email
+
+Set `FUTUREMAIL_API_KEY` on the server and replace the sender with an address on your verified domain.
+The test recipient simulates delivery.
 
 ```python
 from futuremail import FutureMail
@@ -13,6 +31,10 @@ message = client.send(
 print(message["id"])
 ```
 
-Use a sender on your verified domain. The test recipient simulates delivery.
-Use `client.wait_for_email(timeout=30)` to wait for a new message. A timeout returns None.
-The client raises `FutureMailError` on API errors. It exposes HTTP status and API error code.
+Use `client.wait_for_email(timeout=30)` to wait for an inbound message. A timeout returns `None`.
+API errors raise `FutureMailError` with a status and code. Set `FUTUREMAIL_API_URL` to override the default `https://api.futuremail.dev` endpoint.
+
+## Source and license
+
+This repository mirrors [FutureMail on Durango Source](https://durango.sh/source/complexia/futuremail-python).
+The tests use simulated responses. Licensed under [MIT](LICENSE).

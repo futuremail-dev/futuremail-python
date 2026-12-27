@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -8,6 +8,12 @@ version = "0.1.0"
 requires-python = ">=3.10"
 description = "Python client for FutureMail email, inboxes and agents"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.urls]
+Homepage = "https://futuremail.dev/developers"
+Repository = "https://github.com/futuremail-dev/futuremail-python"
 
 [tool.hatch.build.targets.wheel]
 packages = ["futuremail"]
