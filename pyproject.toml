@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "futuremail-sdk"
+version = "0.1.0"
+requires-python = ">=3.10"
+description = "Python client for FutureMail email, inboxes and agents"
+readme = "README.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["futuremail"]
